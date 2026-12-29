@@ -1,69 +1,92 @@
-import Image from "next/image";
+//page.tsx
 
-export default function Home() {
+import { createClient } from '@/lib/supabase/server';
+import { Header } from '@/components/public/Header';
+import { HeroSection } from '@/components/public/HeroSection';
+import { TimelineSection } from '@/components/public/TimelineSection';
+import { LettersSection } from '@/components/public/LettersSection';
+import { SurpriseSection } from '@/components/public/SurpriseSection';
+import { Footer } from '@/components/public/Footer';
+import type {
+  LetterRow,
+  MemoryRow,
+  MusicSettingsRow,
+  SiteSettingsRow,
+  TimelineEventRow,
+} from '@/types/database';
+
+export const dynamic = 'force-dynamic';
+
+const fallbackSite: SiteSettingsRow = {
+  singleton_key: true,
+  partner_name: 'Marziya Mazid ❤️',
+  sender_name: 'Reaz Ahmed',
+  anniversary_date: '2022-12-30',
+  timezone: 'Asia/Dhaka',
+  hero_heading: 'Four Years of Calling You Home',
+  hero_message:
+    'I carved out this quiet little corner of the world just for you, Marziya—to hold the memories I never want to fade, the words I sometimes leave unsaid, and the endless gratitude I carry for walking through life with you.',
+  header_subtitle: '— Happy 4th Anniversary, My Heart',
+  footer_message: 'Still falling for you, every single day — Forever Yours, Reaz',
+  updated_at: new Date(0).toISOString(),
+};
+
+export default async function HomePage() {
+  const supabase = await createClient();
+
+  const [siteRes, musicRes, memoriesRes, timelineRes, lettersRes, surpriseRes] =
+    await Promise.all([
+      supabase.from('site_settings').select('*').eq('singleton_key', true).maybeSingle(),
+      supabase.from('music_settings').select('*').eq('singleton_key', true).maybeSingle(),
+      supabase
+        .from('memories')
+        .select('*')
+        .eq('is_active', true)
+        .order('display_order', { ascending: true }),
+      supabase
+        .from('timeline_events')
+        .select('*')
+        .eq('is_active', true)
+        .order('event_date', { ascending: true })
+        .order('display_order', { ascending: true }),
+      supabase
+        .from('letters')
+        .select('*')
+        .eq('is_active', true)
+        .order('display_order', { ascending: true }),
+      supabase
+        .from('surprise_settings')
+        .select('preview_enabled, is_active')
+        .eq('singleton_key', true)
+        .maybeSingle(),
+    ]);
+
+  const site = (siteRes.data as SiteSettingsRow | null) ?? fallbackSite;
+  const music = (musicRes.data as MusicSettingsRow | null) ?? null;
+  const memories = (memoriesRes.data as MemoryRow[] | null) ?? [];
+  const timeline = (timelineRes.data as TimelineEventRow[] | null) ?? [];
+  const letters = (lettersRes.data as LetterRow[] | null) ?? [];
+  const surprise = surpriseRes.data as {
+    preview_enabled?: boolean;
+    is_active?: boolean;
+  } | null;
+
+  const previewEnabled = Boolean(surprise?.is_active && surprise?.preview_enabled);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div id="top" className="min-h-screen flex flex-col bg-parchment text-charcoal">
+      <Header subtitle={site.header_subtitle} musicSettings={music} />
+      <main className="flex-1">
+        <HeroSection settings={site} memories={memories} />
+        <TimelineSection events={timeline} />
+        <LettersSection
+          letters={letters}
+          partnerName={site.partner_name}
+          senderName={site.sender_name}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        <SurpriseSection previewEnabled={previewEnabled} />
       </main>
+      <Footer settings={site} />
     </div>
   );
 }
